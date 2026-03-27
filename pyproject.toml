@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "teampcp-check"
+version = "1.0.0"
+description = "Scan your Python environment for TeamPCP supply chain attack compromises (LiteLLM, Telnyx, and more)"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Midnight Run AI", email = "hello@midnightrun.ai"}
+]
+keywords = ["security", "supply-chain", "teampcp", "litellm", "telnyx", "vulnerability", "audit"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">=3.8"
+dependencies = []
+
+[project.urls]
+Homepage = "https://midnightrun.ai/teampcp-watch/"
+Repository = "https://github.com/midnightrunai/teampcp-watch"
+"Bug Tracker" = "https://github.com/midnightrunai/teampcp-watch/issues"
+
+[project.scripts]
+teampcp-check = "teampcp_check.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["teampcp_check*"]

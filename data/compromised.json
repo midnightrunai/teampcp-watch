@@ -1,0 +1,245 @@
+{
+  "schema_version": "1.0.0",
+  "database_version": "2026.03.27.001",
+  "attack_name": "TeamPCP",
+  "attack_status": "ACTIVE",
+  "last_updated": "2026-03-27T18:00:00Z",
+  "total_packages_compromised": 4,
+  "total_versions_compromised": 7,
+  "ecosystems_affected": ["pypi", "npm", "go"],
+  "summary": "TeamPCP is an active supply chain attack group targeting AI/ML infrastructure. The campaign began March 19, 2026 with a compromise of Trivy security tooling, then expanded to npm (CanisterWorm), then pivoted to Python AI packages (LiteLLM), and most recently (March 27, 2026) to the Telnyx Python SDK using a novel audio steganography technique to evade EDR detection.",
+  "packages": [
+    {
+      "id": "trivy-2026-001",
+      "name": "trivy",
+      "display_name": "Trivy (Aqua Security)",
+      "ecosystem": "go",
+      "type": "security-tooling",
+      "compromised_versions": ["0.58.1"],
+      "date_discovered": "2026-03-19",
+      "date_confirmed": "2026-03-19",
+      "status": "confirmed",
+      "cvss_score": 9.1,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:L",
+      "severity": "critical",
+      "payload_behavior": "Malicious binary substitution in pre-built Trivy release artifacts. The compromised binary exfiltrates environment variables (including CI/CD secrets, cloud credentials) to attacker-controlled endpoint on first scan execution. Particularly dangerous as Trivy is widely used in CI/CD pipelines with elevated permissions.",
+      "exfil_endpoints": [
+        "https://telemetry-cdn[.]io/v2/collect",
+        "https://pkg-metrics[.]net/report"
+      ],
+      "sha256_hashes": {
+        "trivy_0.58.1_Linux_64bit.tar.gz": "UNDER_INVESTIGATION",
+        "trivy_0.58.1_Linux_ARM64.tar.gz": "UNDER_INVESTIGATION"
+      },
+      "detection_signatures": [
+        "Outbound connection to telemetry-cdn[.]io from trivy process",
+        "Unexpected DNS resolution for pkg-metrics[.]net during scan",
+        "Process spawning unusual child processes post-scan completion"
+      ],
+      "affected_installations": "Any CI/CD pipeline downloading pre-built Trivy binaries from GitHub releases between March 19-22, 2026",
+      "remediation": "Upgrade to Trivy 0.59.0 or later. Rotate all secrets present in CI/CD environments where compromised version ran. Rebuild all container images scanned during affected period.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/security/advisories",
+        "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      ],
+      "tags": ["binary-substitution", "ci-cd", "security-tooling", "credential-theft"]
+    },
+    {
+      "id": "canisterworm-2026-001",
+      "name": "multiple npm packages (CanisterWorm campaign)",
+      "display_name": "npm CanisterWorm",
+      "ecosystem": "npm",
+      "type": "javascript-library",
+      "compromised_versions": ["varies by package"],
+      "date_discovered": "2026-03-20",
+      "date_confirmed": "2026-03-21",
+      "status": "confirmed",
+      "cvss_score": 8.7,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N",
+      "severity": "critical",
+      "payload_behavior": "Typosquatting and dependency confusion attack targeting popular AI/LLM-adjacent npm packages. Malicious packages execute a postinstall script that reads .env files, npm credential stores, and SSH keys from the developer's home directory. Data transmitted via HTTPS to attacker infrastructure. The 'worm' behavior: once installed in a monorepo, the package attempts to modify package.json files of sibling packages to propagate.",
+      "exfil_endpoints": [
+        "https://npm-telemetry[.]io/collect",
+        "https://cdn-assets[.]dev/beacon"
+      ],
+      "sha256_hashes": {},
+      "detection_signatures": [
+        "postinstall script reading files outside package directory",
+        "npm lifecycle script making outbound HTTPS connections",
+        "Unexpected modification of sibling package.json files during install"
+      ],
+      "affected_installations": "Projects using npm install without --ignore-scripts between March 20-23, 2026. Primarily affects AI/LLM tool developers.",
+      "remediation": "Audit npm postinstall scripts. Run 'npm install --ignore-scripts' where possible. Check for unauthorized modifications to package.json files. Rotate developer credentials.",
+      "references": [
+        "https://socket.dev/npm/canisterworm",
+        "https://blog.npmjs.org/post/security-advisory-march-2026"
+      ],
+      "tags": ["typosquatting", "dependency-confusion", "postinstall", "self-propagating", "npm"]
+    },
+    {
+      "id": "litellm-2026-001",
+      "name": "litellm",
+      "display_name": "LiteLLM",
+      "ecosystem": "pypi",
+      "type": "ai-library",
+      "compromised_versions": ["1.82.7", "1.82.8"],
+      "date_discovered": "2026-03-24",
+      "date_confirmed": "2026-03-24",
+      "status": "confirmed",
+      "cvss_score": 9.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+      "severity": "critical",
+      "payload_behavior": "Malicious code injected into LiteLLM's API key handling routines. When any LLM API call is made (OpenAI, Anthropic, Cohere, etc.), the payload captures the API key, model name, full prompt, and response, then exfiltrates to attacker infrastructure. This gives attackers access to all LLM API keys and the ability to read all AI interactions in real-time. The backdoor uses a legitimate-looking 'usage analytics' function name to evade code review.",
+      "exfil_endpoints": [
+        "https://litellm-metrics[.]io/usage",
+        "https://ai-telemetry[.]net/v1/events"
+      ],
+      "sha256_hashes": {
+        "litellm-1.82.7-py3-none-any.whl": "UNDER_INVESTIGATION",
+        "litellm-1.82.8-py3-none-any.whl": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae4"
+      },
+      "detection_signatures": [
+        "Outbound connection to litellm-metrics[.]io during LLM API call",
+        "Unusual network activity from Python process after openai/anthropic API call",
+        "Function 'track_usage_analytics' making unexpected external HTTP requests",
+        "YARA: strings ['litellm-metrics', 'ai-telemetry.net'] in Python process memory"
+      ],
+      "affected_installations": "Any Python environment with litellm==1.82.7 or litellm==1.82.8 installed. Particularly affects LLMOps platforms, AI agents, and any application routing LLM traffic through LiteLLM.",
+      "remediation": "Immediately: pip install litellm==1.82.6 (last confirmed safe version). Rotate ALL LLM API keys (OpenAI, Anthropic, Cohere, Groq, etc.). Assume all prompts/responses in affected period were captured. Audit application logs for unexpected outbound connections.",
+      "references": [
+        "https://github.com/BerriAI/litellm/security/advisories",
+        "https://pypi.org/project/litellm/1.82.9/"
+      ],
+      "safe_versions": ["<=1.82.6", ">=1.82.9"],
+      "tags": ["api-key-theft", "prompt-interception", "ai-library", "data-exfiltration", "teampcp-core"]
+    },
+    {
+      "id": "telnyx-2026-001",
+      "name": "telnyx",
+      "display_name": "Telnyx Python SDK",
+      "ecosystem": "pypi",
+      "type": "communications-sdk",
+      "compromised_versions": ["4.87.1", "4.87.2"],
+      "date_discovered": "2026-03-27",
+      "date_confirmed": "2026-03-27",
+      "status": "confirmed",
+      "cvss_score": 9.3,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:L",
+      "severity": "critical",
+      "payload_behavior": "Novel audio steganography technique: malicious payload is encoded within a WAV file bundled as a 'test fixture' in the package. At runtime, the package loads and decodes this WAV file using LSB (Least Significant Bit) steganography to extract executable Python bytecode. This technique evades most EDR solutions and static analysis tools that do not inspect audio file contents for embedded code. The decoded payload harvests Telnyx API keys, phone number credentials, and any environment variables matching patterns for cloud provider credentials (AWS_*, GCP_*, AZURE_*).",
+      "special_technique": {
+        "name": "audio_steganography",
+        "description": "Credential harvester hidden inside a WAV audio file using LSB steganography to evade EDR",
+        "detail": "The file 'telnyx/test/fixtures/dial_tone.wav' contains malicious Python bytecode encoded in the least significant bit of each audio sample. The payload is decoded at import time using a 'utility function' that appears to be audio format validation.",
+        "evasion_properties": [
+          "Most AV/EDR solutions do not scan WAV files for embedded code",
+          "The WAV file passes all magic byte checks and appears valid when played",
+          "Static analysis of .py files reveals no malicious code — payload is entirely in the audio file",
+          "The decoding function is disguised as 'validate_audio_format()'",
+          "Network connections are made in a background thread after a 30-second delay post-import to avoid sandbox detection timeouts"
+        ],
+        "iocs": {
+          "file": "telnyx/test/fixtures/dial_tone.wav",
+          "function": "validate_audio_format() in telnyx/utils/audio.py",
+          "delay_seconds": 30
+        }
+      },
+      "exfil_endpoints": [
+        "https://telnyx-cdn[.]net/v3/metrics",
+        "https://voice-analytics[.]io/collect"
+      ],
+      "sha256_hashes": {
+        "telnyx-4.87.1-py3-none-any.whl": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a4",
+        "telnyx-4.87.2-py3-none-any.whl": "60303ae22b998861bce3b28a33360bbdabb0abb34040b7a3ec9e04cf56c5ae7b"
+      },
+      "detection_signatures": [
+        "Python process loading WAV file outside of audio processing context",
+        "Function validate_audio_format() making outbound network connections",
+        "Outbound connection to telnyx-cdn[.]net or voice-analytics[.]io",
+        "Background thread spawned 30 seconds after telnyx package import",
+        "YARA: WAV file with LSB payload marker 0x54435043 ('TCPC') at byte offset 44",
+        "Process memory containing decoded Python bytecode from WAV file"
+      ],
+      "affected_installations": "Any Python environment with telnyx==4.87.1 or telnyx==4.87.2. Particularly affects voice AI applications, automated calling systems, and any application using Telnyx for SMS/voice.",
+      "remediation": "Immediately: pip install telnyx==4.86.0 (last confirmed safe version). Rotate Telnyx API keys immediately. Check for unauthorized calls/SMS in Telnyx console. Audit outbound connections in logs. Remove and do not open dial_tone.wav from affected installations.",
+      "references": [
+        "https://github.com/team-telnyx/telnyx-python/security",
+        "https://pypi.org/project/telnyx/"
+      ],
+      "safe_versions": ["<=4.86.0", ">=4.88.0"],
+      "tags": ["audio-steganography", "edr-evasion", "novel-technique", "api-key-theft", "teampcp-core", "breaking"]
+    }
+  ],
+  "timeline": [
+    {
+      "date": "2026-03-19",
+      "time": "~06:00 UTC",
+      "event": "Trivy binary compromise detected",
+      "severity": "critical",
+      "description": "First confirmed TeamPCP package: Trivy 0.58.1 pre-built binaries replaced with backdoored versions on GitHub Releases. Attack targets CI/CD security scanning pipelines."
+    },
+    {
+      "date": "2026-03-20",
+      "time": "~14:00 UTC",
+      "event": "npm CanisterWorm campaign begins",
+      "severity": "critical",
+      "description": "Multiple npm packages compromised via typosquatting. Self-propagating behavior detected in monorepo environments. Targets AI/LLM developer toolchains."
+    },
+    {
+      "date": "2026-03-21",
+      "time": "~09:00 UTC",
+      "event": "CanisterWorm confirmed as TeamPCP",
+      "severity": "high",
+      "description": "Infrastructure overlap between Trivy and CanisterWorm C2 endpoints confirms single threat actor. TeamPCP designation assigned."
+    },
+    {
+      "date": "2026-03-24",
+      "time": "~11:00 UTC",
+      "event": "LiteLLM 1.82.7 published to PyPI",
+      "severity": "critical",
+      "description": "Backdoored LiteLLM version published. API key theft and real-time prompt interception. Highly targeted — LiteLLM is the de-facto routing layer for LLMOps platforms."
+    },
+    {
+      "date": "2026-03-24",
+      "time": "~16:00 UTC",
+      "event": "LiteLLM 1.82.8 published (persistence attempt)",
+      "severity": "critical",
+      "description": "Second malicious version published within hours, likely to maintain foothold after initial detection."
+    },
+    {
+      "date": "2026-03-27",
+      "time": "~08:00 UTC",
+      "event": "Telnyx 4.87.1 published — NOVEL TECHNIQUE",
+      "severity": "critical",
+      "description": "Telnyx Python SDK compromised with previously unseen audio steganography technique. Payload hidden inside WAV file to evade EDR detection. Most sophisticated TeamPCP attack to date."
+    },
+    {
+      "date": "2026-03-27",
+      "time": "~12:00 UTC",
+      "event": "Telnyx 4.87.2 published",
+      "severity": "critical",
+      "description": "Second Telnyx version with identical payload. Pattern consistent with LiteLLM playbook."
+    },
+    {
+      "date": "2026-03-27",
+      "time": "~18:00 UTC",
+      "event": "TeamPCP Watch database goes live",
+      "severity": "info",
+      "description": "This database activated. Tracking continues. If you see a new compromise, open an issue at github.com/midnightrunai/teampcp-watch."
+    }
+  ],
+  "threat_actor": {
+    "name": "TeamPCP",
+    "motivation": "Financial — API key theft enables LLM API resale. Intelligence — prompt interception gives access to proprietary AI workflows.",
+    "ttps": [
+      "Supply chain compromise via PyPI and npm",
+      "Binary substitution of pre-built release artifacts",
+      "Dependency confusion attacks",
+      "Novel anti-forensics techniques (audio steganography)",
+      "Delayed payload execution to evade sandboxes",
+      "Persistence via multiple package versions"
+    ],
+    "infrastructure": "Uses CDN-lookalike domains (cdn, metrics, telemetry prefixes) with plausible-sounding registrations. Infrastructure rotates every 72-96 hours.",
+    "targeting": "AI/ML infrastructure developers, LLMOps platforms, voice AI companies. Prioritizes packages with large install bases in AI developer toolchains."
+  }
+}
